@@ -1,0 +1,57 @@
+name: Deploy to GitHub Pages
+
+# 推送到 main 后自动构建并部署到 GitHub Pages；站点为纯静态产物。
+# 与 check.yml / prettier.yml 相互独立：那两个流程负责 PR 与分支检查，
+# 这里在部署前自己跑一遍 lint / typecheck / build 守门。
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # 前置：生成 .nuxt 类型与别名（改 nuxt.config 后必须重跑）
+      - run: pnpm exec nuxi prepare
+
+      - run: pnpm run lint
+
+      - run: pnpm run typecheck
+
+      - run: pnpm run build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .output/public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

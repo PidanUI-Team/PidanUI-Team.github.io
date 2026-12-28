@@ -8,8 +8,7 @@ import { SVG_ICONS } from './shared/icons.ts';
 
 // ============================================================
 // PidanUI 官网 · Nuxt 站点配置
-//   - 纯静态站点：`nuxi generate` 产出 .output/public，
-//     以 assets-only Worker 的形式部署到 Cloudflare Workers
+//   - 纯静态站点：`nuxi generate` 产出 .output/public，部署到 GitHub Pages
 //   - 内容由 @nuxt/content v3 驱动（content/posts/*.md）
 //   - 样式为原生 CSS + Tailwind v4（@theme 令牌），沿用 [data-theme] 三态机制
 // ============================================================
@@ -157,8 +156,8 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    // 显式锁死 static：Cloudflare 上的环境变量会把预设切到 cloudflare-*，
-    // 那套产物带 Worker 入口，wrangler deploy 会找不到 assets 目录。
+    // 显式锁死 static：GitHub Pages 只接受纯静态文件，锁死预设避免环境
+    // 变量把产物切成带 Worker 入口的 cloudflare-* 形态。
     preset: 'static',
     // 开发期直接挂 npm 包里的 HarmonyOS Sans SC 分片（生产产物由
     // scripts/sync-fonts.mjs 灌注，不需要这条挂载）。

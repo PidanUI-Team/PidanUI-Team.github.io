@@ -7,8 +7,8 @@ export const SITE = {
   brand: 'PidanUI',
   /** 作者 / 组织 */
   author: 'PidanUI Team',
-  /** 官网根地址（本站在用户主页域名发布） */
-  mainUrl: 'https://pidanui.eggycore.top',
+  /** 官网根地址（滚回 GitHub Pages 后在本站新网址发布） */
+  mainUrl: 'https://pidanui-team.github.io',
 } as const;
 
 /** 文章列表每页显示数量 */

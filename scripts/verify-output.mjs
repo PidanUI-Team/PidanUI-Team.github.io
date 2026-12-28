@@ -59,7 +59,7 @@ if (!existsSync(sitemapFile)) {
   }
 }
 
-// assets-only Worker 的产物里不该有服务端入口，否则 wrangler deploy 会失败
+// GitHub Pages 只托管静态文件，产物里不该有服务端入口
 for (const stale of ['server', '_worker.js']) {
   if (existsSync(join(PUBLIC_DIR, stale))) {
     failures.push(`产物里出现了 ${stale}：说明 Nitro 没用 static 预设`);

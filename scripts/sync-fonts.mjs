@@ -50,9 +50,8 @@ writeFileSync(join(outDir, 'harmonyos.css'), css);
 
 console.log(`[fonts] ${WEIGHTS.length} 个字重 / ${chunks} 个 woff2 分片 → .output/public/fonts/`);
 
-// Nitro 在 Cloudflare 环境里可能生成部署重定向，会让 wrangler 找不到 assets 目录。
-// 本站是纯静态 SSG，没有 worker 入口，直接清掉。
-for (const stale of ['server', '../.wrangler']) {
+// 本站是纯静态 SSG，产物里不该残留服务端目录（GitHub Pages 只托管静态文件）。
+for (const stale of ['server']) {
   const target = join(publicDir, stale);
   if (existsSync(target)) {
     rmSync(target, { recursive: true, force: true });

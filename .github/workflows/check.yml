@@ -1,7 +1,7 @@
 name: Check & Build
 
 # 检查流程：oxlint + tsc + build。与格式流程（prettier.yml）相互独立、同时进行，
-# prettier 不得阻塞本流程。部署由 Cloudflare Workers Builds 在 Git 推送后自动触发。
+# prettier 不得阻塞本流程。部署由 deploy.yml 在推送 main 后自动触发。
 on:
   push:
   pull_request:
