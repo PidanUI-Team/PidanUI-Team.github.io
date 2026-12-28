@@ -13,7 +13,6 @@ dist-*
 .data/
 .nitro/
 .cache/
-.wrangler/
 
 # Temporary files
 **/*.timestamp-*.mjs

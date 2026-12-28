@@ -20,7 +20,7 @@
   - **绕开样式分层**：`public/` 里的 CSS 拿不到 Tailwind 的 `@layer`，只能靠 `!important` 和特异性堆叠去压既有规则，改一处坏一片；`base.css` 的 `@layer base` 约束对它完全无效。
   - **不受类型与 lint 覆盖**：`public/` 是原样拷贝，`.oxlintrc.json`（`ignorePatterns` 已排除 `public/`）与 `pnpm build` 都不会检查，等于在受管代码之外开了一个无人守的口子。
   - **重复实现**：站内已有 `useScrollReveal` / `PageProgress` 等能力，注入层再写一份必然与它们冲突（当时两套滚动显现就完全重叠）。
-- `public/` 只放**原样发给浏览器、不需要加工的资源**：图片、`giscus/` 下的评论皮肤、`BingSiteAuth.xml`、`_headers` 之类。例外是 `giscus/*.css`——那是 giscus iframe 跨源拉取的第三方皮肤，必须公网可访问的独立 URL，不属于本站样式。**这两份皮肤必须由 `public/_headers` 补 `Access-Control-Allow-Origin: *`**：Cloudflare Workers 的静态资源默认不带 CORS 头，缺了它 giscus 会拦掉样式表、退回默认皮肤（GitHub Pages 会默认带，所以换部署方式后才发现）。
+- `public/` 只放**原样发给浏览器、不需要加工的资源**：图片、`giscus/` 下的评论皮肤、`BingSiteAuth.xml`、`.nojekyll` 之类。例外是 `giscus/*.css`——那是 giscus iframe 跨源拉取的第三方皮肤，必须公网可访问的独立 URL，不属于本站样式；GitHub Pages 默认带 `Access-Control-Allow-Origin`，无需额外响应头配置（此前部署到 Cloudflare Workers 时靠 `public/_headers` 补这条头，滚回 Pages 后已移除）。
 
 ### 一致性
 
@@ -34,11 +34,11 @@
 
 | 项       | 值                                                                                                                                                                                                                   |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 定位     | PidanUI 项目官网，纯静态站点（SSG），以 assets-only Worker 部署于 Cloudflare Workers                                                                                                                                 |
-| 线上地址 | https://pidanui.eggycore.top（`app.baseURL = '/'`，URL 不带 `.html` 与尾斜杠）                                                                                                                                       |
+| 定位     | PidanUI 项目官网，纯静态站点（SSG），部署于 GitHub Pages                                                                                                                                                             |
+| 线上地址 | https://pidanui-team.github.io（`app.baseURL = '/'`，URL 不带 `.html` 与尾斜杠）                                                                                                                                     |
 | 技术栈   | Nuxt `4.7.0`（Vite 8 + Nitro 预渲染，`future.compatibilityVersion: 5` 预览 Nuxt 5 行为）+ Vue `3.5.46` / Vue Router `5` + TypeScript `7.0`（正式版）+ Tailwind CSS `4.3.5` + Nuxt UI `4.12` + @nuxt/content `3.16.2` |
 | 包管理器 | pnpm（`packageManager: pnpm@12.11.2`），CI 用 `pnpm install --frozen-lockfile`                                                                                                                                       |
-| 发布流程 | 分支 / PR 触发两个独立流程：`.github/workflows/check.yml`（oxlint → tsc → build）与 `prettier.yml`（`format:check`），互不阻塞；部署由维护者执行 `pnpm deploy`（`wrangler deploy`），仓库里没有 Pages 流水线         |
+| 发布流程 | 推送 `main` 触发 `.github/workflows/deploy.yml`（oxlint → tsc → build → 上传 `.output/public` → 部署 Pages）；分支 / PR 由 `check.yml` 与 `prettier.yml` 独立检查，互不阻塞                                          |
 | 许可证   | AGPL v3，禁止商业用途                                                                                                                                                                                                |
 
 ## 常用命令
@@ -46,8 +46,7 @@
 ```bash
 pnpm dev                       # 本地开发（默认 http://localhost:3000）
 pnpm build                     # 生产构建 = nuxi generate + + 生成 sitemap.xml + 字体灌注，产物在 .output/public
-pnpm preview                   # wrangler dev：按 Cloudflare 的规则跑同一份产物
-pnpm deploy                    # pnpm build + wrangler deploy
+pnpm preview                   # node scripts/serve-static.mjs：按 GitHub Pages 规则本地预览产物
 pnpm exec nuxt prepare         # 生成 .nuxt 类型与别名（改 nuxt.config 后手动跑一次）
 pnpm lint                      # oxlint：找「可能出错的地方」（配置 .oxlintrc.json）
 pnpm typecheck                 # tsc --noEmit -p tsconfig.check.json（只查 shared/ 与 build/ 的纯 TS）
@@ -56,8 +55,8 @@ pnpm format:check              # 只检查不写入（prettier.yml 用这个）
 ```
 
 - **构建必须零错误零警告**。`nitro.prerender.failOnError: true`，任何路由 404 都会让构建失败。
-- `nuxi generate` 只产出 `.output/public`（没有 `.output/server`）。`nitro.preset` 已显式锁死为 `static`：Cloudflare 的环境变量会把预设切到 `cloudflare-*`，那套产物带 Worker 入口，`wrangler deploy` 会找不到 assets 目录。
-- `pnpm build` 里 `node scripts/sync-fonts.mjs` 不能省：它把 HarmonyOS Sans SC 的三档分片写进 `.output/public/fonts/` 并生成 `harmonyos.css`；脚本还会清掉 Nitro 可能留下的 `server/` 与 `.wrangler/`。
+- `nuxi generate` 只产出 `.output/public`（没有 `.output/server`）。`nitro.preset` 显式锁死为 `static`：GitHub Pages 只接受纯静态文件，避免环境变量切到带 Worker 入口的预设。
+- `pnpm build` 里 `node scripts/sync-fonts.mjs` 不能省：它把 HarmonyOS Sans SC 的四档分片写进 `.output/public/fonts/` 并生成 `harmonyos.css`；脚本还会清掉 Nitro 可能留下的 `server/` 目录。
 - 项目没有单元测试，验收方式：`pnpm build` 通过 + `pnpm preview` 下浏览器实看页面。
 - 若构建报 `Another Nuxt build is already running`，说明有残留的 node 进程占着锁：先结束该 PID（`taskkill /PID <pid> /F`），再删 `node_modules/.cache/nuxt/*.lock`。
 
@@ -67,7 +66,7 @@ pnpm format:check              # 只检查不写入（prettier.yml 用这个）
 - 分工固定：**Prettier 管排版（缩进、引号、换行、分号），oxlint 只管可能出错的地方**（`correctness` 类错误、`no-unused-vars` 警告）；配置见 `.oxlintrc.json`，`ignorePatterns` 已排除 `node_modules` / `.nuxt` / `.output` / `.data` / `dist` / `public` / `content`。不要把格式化规则塞回 oxlint。
 - 配置文件：`.prettierrc.json`（`singleQuote`、`printWidth: 100`、`endOfLine: auto`）+ `.prettierignore` + `.oxlintrc.json`。`content/` 与 `public/` 不进 Prettier：MDC 组件、KaTeX 公式和中文长句经不起换行重排。
 - `endOfLine: auto` 是刻意的：仓库里存的是 LF（CI 检出 LF），Windows 工作区是 CRLF，写死 `lf` 会让本机 `format:check` 全红。
-- **CI 拆成两个独立流程，互不阻塞**：`.github/workflows/check.yml`（oxlint → `tsc` → `build`）与 `prettier.yml`（`format:check`）。旧的单一 `lint.yml`（`format:check` → `lint` → `build`）已删除；仓库不再使用 GitHub Pages，`deploy.yml` 也已删除。部署由维护者本地 `pnpm deploy` 完成，因此 `check.yml` 里的 `build` 就是发版前唯一的构建校验。
+- **CI 拆成两个独立流程，互不阻塞**：`.github/workflows/check.yml`（oxlint → `tsc` → `build`）与 `prettier.yml`（`format:check`）；旧的单一 `lint.yml`（`format:check` → `lint` → `build`）已删除。部署由 `.github/workflows/deploy.yml` 在推送 `main` 后自动完成，它在上传产物前也会跑一遍 lint / typecheck / build。
 - **TypeScript 已是正式版 7.0**（`"typescript": "^7.0.2"`），不再用 `npm:@typescript/typescript6` 别名。旧别名是因为类型化 lint 的 `typescript-eslint` 拒绝 TS 7；现在 lint 换成 oxlint、不再跑类型化 lint，所以直接用正式版。`tsconfig.check.json` 只覆盖 `shared/` 与 `build/` 的纯 TS（Vue SFC 与自动导入交给 `nuxi prepare` 生成的 `.nuxt` 类型），`pnpm typecheck` 走它。
 - `@nuxt/cli` 已作为直接依赖声明：Nuxt 4.7 的 CLI 自己渲染生产构建日志，脚本里的 `nuxi` 命令由它提供。
 
@@ -200,18 +199,18 @@ content.config.ts / nuxt.config.ts    # 内容集合定义 / 站点配置
 - `@nuxt/content` 用 Node 内置的 `node:sqlite`（`experimental.sqliteConnector: 'native'`），**不需要 `better-sqlite3`**，也没有对应的 `allowBuilds` 条目；Node 22 会打一条 `ExperimentalWarning`，属正常。
 - 改了 `nuxt.config.ts` 里影响类型 / 别名的配置后跑一次 `pnpm exec nuxt prepare`，否则编辑器会报找不到自动导入。
 - 服务端路由里查询内容库必须 `queryCollection(event, 'posts')`（带 event）；文件名不要写 `[slug].json.ts` 这种「参数 + 点后缀」组合，Nitro 会把后缀并进参数——需要 JSON 后缀时用 `<dir>/index.json.ts`。
-- `nuxt preview` 不可用（静态预设没有 server 产物）：本地验收产物请用 `pnpm preview`（`wrangler dev`，与 Cloudflare 行为一致）。
+- `nuxt preview` 不可用（静态预设没有 server 产物）：本地验收产物请用 `pnpm preview`（`scripts/serve-static.mjs`，会把 `/about` 回退到 `about.html`，与 GitHub Pages 行为一致）。
 
 ## Git 与协作（外部贡献者）
 
-维护者的发布流程：`pnpm deploy`（`nuxi generate` → 字体灌注 → `wrangler deploy`）。仓库里只有两个校验流程：`.github/workflows/check.yml`（oxlint → `tsc` → `build`）与 `prettier.yml`（`format:check`），不再有 GitHub Pages 部署流水线。本节只约束**外部贡献者（含其使用的 AI 代理）**。
+维护者的发布流程：推送 `main` 后由 `.github/workflows/deploy.yml` 自动构建并部署 GitHub Pages；校验流程为 `.github/workflows/check.yml`（oxlint → `tsc` → `build`）与 `prettier.yml`（`format:check`）。本节只约束**外部贡献者（含其使用的 AI 代理）**。
 
 - **不要直接向主仓库的 `main` 推送**：一律「分支 + PR」，`main` 只接受合并。
 - 分支命名 `feat/<简述>` / `fix/<简述>` / `docs/<简述>`；同一主题的多次提交留在同一分支，不要为每个小改动开新 PR。
 - **每个提交都要能独立 `pnpm build` 通过**。改版类改动按「可回滚单元」拆（先换组件、再调样式、最后补文档），便于二分定位与单独 revert。
 - 提交信息用中文，`feat:` / `fix:` / `style:` / `refactor:` / `chore:` / `docs:` 前缀；正文说清「为什么这么做、影响面是什么」，不要复述 diff。**提交信息里不要用反引号包代码片段**——在部分 shell 下会被当命令执行。
 - PR 指向 **`PidanEggyTeam/PidanUI-Website` 的 `main`**，从自己的 fork 发起。描述里写：改动范围、取舍理由、验证方式（`pnpm build` 结果 + 浏览器看过的页面），以及是否触及下面「不要动」的清单。
-- **不要动**（属发布链路与站点身份，需先开 issue 讨论）：`nuxt.config.ts` 的 `nitro` / `icon` / `ui.theme.colors`；`wrangler.jsonc`；`shared/site.ts` 的 `SITE` 常量；`public/` 下的图片与 giscus 主题文件；`base.css` 的字体栈与 `tokens.css` 的品牌色板。**`.github/workflows/` 同样要慎重**：`check.yml` 里 oxlint → `tsc` → `build` 的顺序、`prettier.yml` 与它互不阻塞，都是刻意排的；`build` 是发版前唯一的构建校验。
+- **不要动**（属发布链路与站点身份，需先开 issue 讨论）：`nuxt.config.ts` 的 `nitro` / `icon` / `ui.theme.colors`；`shared/site.ts` 的 `SITE` 常量；`public/` 下的图片与 giscus 主题文件；`base.css` 的字体栈与 `tokens.css` 的品牌色板。**`.github/workflows/` 同样要慎重**：`deploy.yml` 的 Pages 部署链路、`check.yml` 里 oxlint → `tsc` → `build` 的顺序、`prettier.yml` 与它互不阻塞，都是刻意排的。
 - 依赖变更必须同时提交 `pnpm-lock.yaml`（CI 用 `--frozen-lockfile`）；新增需要构建脚本的依赖要在 `pnpm-workspace.yaml` 的 `allowBuilds` 里放行。
 - 不要提交产物与临时文件（`.nuxt/`、`.output/`、`.data/`、`debug.log`）；不要为了本地调试临时改 `PAGE_SIZE`、`failOnError` 这类配置后忘记还原。
 - 不要对已推送的公共分支 `rebase` / `force-push`；同步上游用 merge。
@@ -231,5 +230,5 @@ content.config.ts / nuxt.config.ts    # 内容集合定义 / 站点配置
 9. 没有提交构建产物、缓存或临时文件。
 10. `pnpm format:check`、`pnpm lint`（oxlint）、`pnpm typecheck` 都通过（CI 里它们在 `build` 之前或与之并行，本地先跑一遍省得等）。
 11. `public/` 里只有资源（图片、giscus 皮肤、`BingSiteAuth.xml`），没有新增的注入式 JS / CSS，也没有字体文件。
-12. `.output/public/fonts/` 里三档字重与 `harmonyos.css` 都在，产物内没有 `cdn.jsdelivr.net` 的字体请求；`pnpm preview`（wrangler dev）下 `/about`、`/posts/`、`/posts/<slug>` 都能正常返回。
-13. `pnpm preview` 下 `HEAD /giscus/light.css` 带 `Access-Control-Allow-Origin: *`（没有的话评论主题会失效）。
+12. `.output/public/fonts/` 里四档字重与 `harmonyos.css` 都在，产物内没有 `cdn.jsdelivr.net` 的字体请求；`pnpm preview`（`scripts/serve-static.mjs`）下 `/about`、`/posts/`、`/posts/<slug>` 都能正常返回。
+13. `public/.nojekyll` 在产物里，GitHub Pages 不会跳过 `_nuxt` 目录；giscus 皮肤由 Pages 默认 CORS 头提供，不需要 `_headers`。

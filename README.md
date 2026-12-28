@@ -11,7 +11,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 ![License](https://img.shields.io/badge/License-AGPL--3.0-orange)
 
-PidanUI 项目的官方网站，使用 Nuxt 4 + @nuxt/content + Nuxt UI 4 + TypeScript + Tailwind CSS 构建，通过 `nuxi generate` 静态生成（SSG）后以 assets-only Worker 的形式部署到 Cloudflare Workers。
+PidanUI 项目的官方网站，使用 Nuxt 4 + @nuxt/content + Nuxt UI 4 + TypeScript + Tailwind CSS 构建，通过 `nuxi generate` 静态生成（SSG）后部署到 GitHub Pages（https://pidanui-team.github.io）。
 
 </div>
 
@@ -58,7 +58,7 @@ PidanUI 项目的官方网站，使用 Nuxt 4 + @nuxt/content + Nuxt UI 4 + Type
 3. 在项目文件夹下执行 `pnpm install`
 4. `pnpm dev` 启动开发服务器（默认 `http://localhost:3000`）
 5. `pnpm build` = `nuxi generate` + 生成根目录 `sitemap.xml` + 注入自包含字体 + 产物校验（`scripts/verify-output.mjs`），静态产物输出在 **`.output/public`**
-6. `pnpm preview` 用 `wrangler dev` 按 Cloudflare 的规则预览产物；`pnpm deploy` 构建并发布到 Cloudflare Workers
+6. `pnpm preview` 用 `scripts/serve-static.mjs` 按 GitHub Pages 的规则预览产物；推送 `main` 后由 `.github/workflows/deploy.yml` 自动部署
 7. 提交前可本地跑 `pnpm lint`（oxlint）、`pnpm typecheck`（`tsc`，只查 `shared/` 与 `build/`）、`pnpm format:check`（Prettier）；CI 把它们拆成 `check.yml` 与 `prettier.yml` 两个互不阻塞的流程
 
 > [!TIP]
@@ -110,7 +110,7 @@ PidanUI 并非 EggyUI 的官方分支，而是一个在 EggyUI 项目经历分�
 
 ## 部署方式
 
-本网站以 **Cloudflare Workers Static Assets**（assets-only，没有 Worker 脚本）的形式对外提供服务。`wrangler.jsonc` 固定了资产目录（`.output/public`）、404 页与 HTML 处理规则，维护者执行 `pnpm deploy` 即完成「`nuxi generate` → 字体灌注 → `wrangler deploy`」。`public/_headers` 负责响应头：`/giscus/*` 补 `Access-Control-Allow-Origin: *`（giscus iframe 跨源拉取皮肤，Workers 静态资源默认不带 CORS 头），`_nuxt` 与 `fonts` 走长缓存。站点没有后端，所有内容以静态资源形式存在，更新时需重新构建并部署。不再使用 GitHub Pages（仓库里没有 Pages 部署流水线；`.github/workflows/check.yml` 做 oxlint / tsc / 构建校验，`prettier.yml` 单独做格式校验，两者互不阻塞）。
+本网站部署于 **GitHub Pages**，新网址为 https://pidanui-team.github.io。由于原维护者已退出 PidanUI 项目组，为方便项目组及社区其他成员继续维护，站点已由 Cloudflare Workers 部署方式滚回到 GitHub Pages。推送到 `main` 后由 `.github/workflows/deploy.yml` 自动执行 lint / typecheck / `pnpm build` → 上传 `.output/public` → 部署 Pages；`public/.nojekyll` 跳过 Jekyll 处理，保证 `_nuxt` 等下划线目录正常发布，giscus 评论皮肤由 Pages 默认 CORS 头提供。站点没有后端，所有内容以静态资源形式存在，更新时重新构建并推送即可。分支与 PR 由 `.github/workflows/check.yml`（oxlint / tsc / build）与 `prettier.yml`（format:check）独立检查，互不阻塞。
 
 ## 许可证
 
