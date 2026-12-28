@@ -11,6 +11,7 @@
 - 断点只用 Tailwind / Nuxt UI 默认阶梯（`sm 640` / `md 768` / `lg 1024` / `xl 1280` / `2xl 1536`），移动端临界值 = `lg`。**禁止再自定义像素断点**（历史上的 960 体系已删除）。
 - 新增动效必须遵循系统「减少动态效果」偏好，补 `@media (prefers-reduced-motion: reduce)` 分支。
 - 悬浮反馈以颜色、阴影、发光为主，保持克制：卡片封面可轻微 `scale`（如 `1.04`），不要新增大位移、旋转等夸张效果。
+- 部署方式变更公告：`SiteBanner`（位于顶栏之上的文档流横幅，`localStorage` 记住关闭）与 `AnnouncementModal`（`UModal`，`sessionStorage` 每会话一次），文案集中在 `app/data/migrationNotice.ts`。两者与部署链路分属独立提交，可单独 revert。
 
 ### 禁止注入式增强（硬性规则）
 
@@ -76,18 +77,18 @@ pnpm format:check              # 只检查不写入（prettier.yml 用这个）
 app/                                  # srcDir
 ├─ app.vue                            # <UApp><NuxtLayout><NuxtPage /></NuxtLayout></UApp>
 ├─ error.vue                          # 404 / 错误页（保留站点外壳）
-├─ layouts/default.vue                # 外壳：加载进度条 + 顶栏 + main#content + 底栏 + 搜索弹窗
+├─ layouts/default.vue                # 外壳：公告横幅 + 加载进度条 + 顶栏 + main#content + 底栏 + 搜索弹窗 + 公告弹窗
 ├─ pages/                             # 路由即布局（见「路由与页面机制」）
 ├─ components/
 │  ├─ content/                        # Prose 覆盖：ProsePre / ProseH2 / ProseH3
 │  ├─ views/                          # 13 个页面视图 + 共用外壳 ListView
 │  └─ *.vue                           # SiteHeader / SiteFooter / PostCard / CardGrid / AboutSection …
 ├─ composables/                       # usePosts / useSearch / useTheme / useNav / usePageProgress …
-├─ data/                              # downloads.ts（DOWNLOAD_META）/ nav.ts / home.ts / team.ts / about.ts / socialLinks.ts
+├─ data/                              # downloads.ts（DOWNLOAD_META）/ nav.ts / home.ts / team.ts / about.ts / socialLinks.ts / migrationNotice.ts
 ├─ utils/base.ts                      # withBase 垫片（自动导入）
 └─ assets/styles/                     # main.css（入口）/ tokens.css / base.css / prose.css / animation.css
 content/posts/*.md                    # 文章（唯一内容源）
-public/                               # 原样拷贝的静态资源：images/、giscus/、BingSiteAuth.xml …（只放资源，不放注入式 JS/CSS，也不放字体）
+public/                               # 原样拷贝的静态资源：images/、giscus/、BingSiteAuth.xml、.nojekyll …（只放资源，不放注入式 JS/CSS，也不放字体）
 server/routes/                        # atom.xml、api/posts.json、api/posts/<slug>/index.json、api/search.json
 shared/                               # site.ts（SITE / PAGE_SIZE / GISCUS）、types/、utils/
 build/post-index.ts                   # 构建期 fs 枚举：prerender 路由全集

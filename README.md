@@ -100,7 +100,8 @@ PidanUI 项目的官方网站，使用 Nuxt 4 + @nuxt/content + Nuxt UI 4 + Type
 - 页面切换 + 首屏区块编排式入场（`.page-shell > * > :nth-child(-n+8)`）—— `app/assets/styles/animation.css`（纯 CSS，遵循 `prefers-reduced-motion`）；
 - 顶部加载进度条 —— `app/components/PageProgress.vue` + `usePageProgress`（真实推进：字体、首屏图片、资源探针）；
 - 返回顶部浮钮 —— `app/components/BackToTop.vue`（监听 `window`，滚动超过 700px 出现）；
-- `Ctrl / ⌘ + K` 打开搜索 —— `app/plugins/shortcuts.client.ts`（输入法组合中不劫持；不再占用 `/`）。
+- `Ctrl / ⌘ + K` 打开搜索 —— `app/plugins/shortcuts.client.ts`（输入法组合中不劫持；不再占用 `/`）；
+- 部署方式变更公告 —— `app/components/SiteBanner.vue`（顶栏之上，可关闭并记住）与 `app/components/AnnouncementModal.vue`（每会话弹出一次），文案集中在 `app/data/migrationNotice.ts`。
 
 ## 关于 PidanUI
 
